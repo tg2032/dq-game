@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ひかりのゆうしゃ">
+<link rel="manifest" href="dq_manifest.webmanifest">
+<link rel="icon" type="image/png" href="dq_icon_192.png">
+<link rel="apple-touch-icon" href="dq_icon_192.png">
 <title>ひかりのゆうしゃ - ドラクエ風RPG</title>
 <style>
 html,body{margin:0;padding:0;background:#000;color:#fff;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",Hiragino Sans,sans-serif;touch-action:manipulation;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
@@ -27,7 +33,7 @@ canvas#game{width:100%;height:100%;display:block;image-rendering:pixelated;backg
 #msgbox{border:3px solid #fff;border-radius:10px;background:#0a0a18;margin:6px;padding:10px 12px;min-height:92px;font-size:16px;line-height:1.65;white-space:pre-wrap;cursor:pointer}
 #cmdbox{display:none;gap:8px;flex-wrap:wrap;margin:0 6px 6px}
 #cmdbox.show{display:flex}
-button.cmd{flex:1 1 40%;min-height:50px;font-size:16px;font-weight:bold;background:#101028;color:#fff;border:3px solid #fff;border-radius:10px;cursor:pointer;padding:6px}
+button.cmd{flex:1 1 40%;min-height:50px;font-size:16px;font-weight:bold;background:#101028;color:#fff;border:3px solid #fff;border-radius:10px;cursor:pointer;padding:6px;white-space:pre-line}
 button.cmd:active{background:#ffd700;color:#000}
 #partybar{display:flex;gap:6px 12px;flex-wrap:wrap;margin:0 6px 6px;font-size:12px;color:#cde}
 #partybar span.dead{opacity:.5}
@@ -58,7 +64,7 @@ button.cmd:active{background:#ffd700;color:#000}
 #overlay button.slotdel{min-width:0;width:48px;padding:10px 0;font-size:15px}
 #overlay button:disabled{opacity:.35;cursor:default}
 #title-bar .logo{white-space:nowrap}
-@media (max-width:480px){
+@media (max-width:480px), (orientation:landscape) and (max-height:500px){
   #title-bar .logo{font-size:14px;letter-spacing:1px}
   #title-bar .tools button{font-size:14px;padding:4px 8px}
   #overlay{padding:2px 8px}
@@ -102,6 +108,31 @@ button.cmd:active{background:#ffd700;color:#000}
 #overlay .deco span:nth-child(2n){animation-delay:.15s}
 #overlay .deco span:nth-child(3n){animation-delay:.3s}
 @keyframes bob2{from{transform:translateY(0)}to{transform:translateY(-10px)}}
+/* スマホの 横向き: 左に ゲーム画面、右に 会話・コマンド・A/B。十字キーは 画面の 左下に かさねる */
+@media (orientation:landscape) and (max-height:500px){
+  #wrap{max-width:none;min-height:0;height:100vh;height:100dvh;overflow:hidden;display:grid;
+    grid-template-columns:min(58vw,calc((100vh - 64px)*4/3)) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto 60px;
+    grid-template-areas:"scr bar" "scr msg" "scr cmd" "scr pty" "sta ab"}
+  #screen-wrap{grid-area:scr;width:auto;margin:2px 4px;align-self:center;border-width:3px;box-sizing:border-box}
+  #title-bar{grid-area:bar;padding:3px 6px}
+  #title-bar .logo{display:none}
+  #title-bar .tools{flex:1;justify-content:flex-end}
+  #msgbox{grid-area:msg;min-height:44px;max-height:46vh;overflow:auto;font-size:13px;line-height:1.45;padding:5px 9px;margin:2px 6px 4px 2px}
+  #cmdbox{grid-area:cmd;gap:4px;margin:0 6px 2px 2px;overflow:auto;align-content:flex-start}
+  #wrap #cmdbox button.cmd{min-height:34px;font-size:12px;line-height:1.2;padding:2px}
+  #wrap.menu:not(.battle) #partybar{display:none}
+  #partybar{grid-area:pty;font-size:11px;gap:1px 8px;margin:0 6px 2px 2px}
+  #statusbar{grid-area:sta;margin:0 4px 4px;font-size:11px;align-items:center}
+  #controls{display:contents}
+  #ab-btns{grid-area:ab;justify-content:flex-end;align-items:center;padding-right:10px}
+  #wrap #ab-btns button{width:54px;height:54px}
+  #ab-btns button span{display:none}
+  #dpad{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:68px;z-index:4;grid-template-columns:repeat(3,50px);grid-template-rows:repeat(3,50px);opacity:.6}
+  #dpad .lbl{display:none}
+  #mini{width:96px}
+  #minigoal{top:102px;width:100px;font-size:10px}
+  #help{padding:10px 14px;font-size:12px;line-height:1.7}
+}
 </style>
 </head>
 <body>
@@ -152,6 +183,7 @@ button.cmd:active{background:#ffd700;color:#000}
       ・町には 道具屋・ぎんこう・うらない師も。どくに なったら どくけしそう/キアリー/宿屋/教会で なおせる<br>
       ・装備には 会心や どく耐性などの 効果がある<br>
       ・みずうみの そばで 水に むかって A → つり(ウキが ひいたら もういちど A)<br>
+      ・スマホは 横向きでも あそべる。ブラウザの「ホーム画面に追加」で アプリのように ひらける<br>
       ・ひめは 魔王城の最奥にいる。話すと決戦！<br>
       <button id="btn-help-close">とじる</button>
     </div>
@@ -180,5 +212,9 @@ button.cmd:active{background:#ffd700;color:#000}
 </div>
 <script src="dq_data.js"></script>
 <script src="dq_game.js"></script>
+<script>
+// 公開ページでは オフラインでも あそべるようにする(手もとの ファイルや 確認用サーバーでは 使わない)
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("dq_sw.js").catch(()=>{});
+</script>
 </body>
 </html>

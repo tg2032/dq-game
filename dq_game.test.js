@@ -2051,6 +2051,14 @@ test("回復の 表示は 実際に ふえた量・どくけしそうの 数も 
   assert(/HPが 7かいふく/.test(env.run(`fullText`)), env.run(`fullText`));
 });
 
+test("オフライン用の ファイル一覧と マニフェストの 参照先が すべて ある", () => {
+  const dir = path.dirname(HTML), html = fs.readFileSync(HTML, "utf8");
+  const files = JSON.parse(fs.readFileSync(path.join(dir, "dq_sw.js"), "utf8").match(/FILES = (\[[^\]]*\])/)[1]);
+  const man = JSON.parse(fs.readFileSync(path.join(dir, "dq_manifest.webmanifest"), "utf8"));
+  for (const f of files.concat(man.start_url, man.icons.map(i => i.src))) assert(fs.existsSync(path.join(dir, f)), "ない: " + f);
+  for (const m of html.matchAll(/<(?:script src|link [^>]*href)="([^"]+)"/g)) assert(files.includes(m[1]), "オフライン用に 保存されない: " + m[1]);
+});
+
 /* ---------- 集計 ---------- */
 const fail = results.filter(r => !r[0]).length;
 console.log(`\n${results.length - fail}/${results.length} passed`);
