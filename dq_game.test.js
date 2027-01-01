@@ -63,6 +63,7 @@ function makeEnv(seed) {
     setInterval: (f, ms) => { const id = nextId++; timers.push({ id, at: now + ms, f, rep: ms }); return id; },
     clearTimeout: id => { timers = timers.filter(t => t.id !== id); },
     clearInterval: id => { timers = timers.filter(t => t.id !== id); },
+    btoa, atob,
     Math: Object.assign(Object.create(Math), { random: rng }),
     Date: class extends Date { static now() { return 1.7e12 + now; } }
   };
@@ -104,7 +105,10 @@ function makeEnv(seed) {
 
 /* ---------- テスト基盤 ---------- */
 const results = [];
+const [SHARD, SHARDS] = (process.env.DQ_SHARD || "1/1").split("/").map(Number); // 例: DQ_SHARD=2/4 で 4分の1ずつ
+let testNo = 0;
 function test(name, fn) {
+  if (testNo++ % SHARDS !== SHARD - 1) return;
   try { fn(); results.push([true, name]); console.log("  ok   " + name); }
   catch (e) { results.push([false, name]); console.log("  FAIL " + name + "\n         " + (e && e.message)); }
 }
@@ -2057,6 +2061,31 @@ test("オフライン用の ファイル一覧と マニフェストの 参照�
   const man = JSON.parse(fs.readFileSync(path.join(dir, "dq_manifest.webmanifest"), "utf8"));
   for (const f of files.concat(man.start_url, man.icons.map(i => i.src))) assert(fs.existsSync(path.join(dir, f)), "ない: " + f);
   for (const m of html.matchAll(/<(?:script src|link [^>]*href)="([^"]+)"/g)) assert(files.includes(m[1]), "オフライン用に 保存されない: " + m[1]);
+});
+
+test("きろくの ひっこし: コードで べつの 端末に うつせ、こわれた コードは ことわる", () => {
+  const a = start(340);
+  newPlayer(a, 15, 3, 3);
+  a.run(`S.party=[makeAlly("mage"),makeAlly("thief")];S.fish={n:4,rare:1};S.dex={3:{s:2,k:1}};S.quests={A:{st:1,base:0}};S.bank=777;S.memo="日本語🐉";save()`);
+  const code = a.run(`saveToCode(readSlot(0))`);
+  const b = makeEnv(341);
+  b.run(`showSlots("load")`); b.get("slot-move").onclick();
+  const load = c => { b.get("mv-code").value = c; b.get("mv-load").onclick(); };
+  for (const bad of ["", "abc", code.slice(0, -9), "DQ1:" + code.slice(40)]) { load(bad); assert(!b.store.dq_save_s2 && !b.get("overlay").innerHTML.includes("どこに いれる"), "こわれた コードを うけつけた"); }
+  load(code.replace(/(.{50})/g, "$1\n")); b.get("to1").onclick();
+  assert(b.store.dq_save_s2 === a.store.dq_save2, "中身が ちがう");
+  b.run(`loadFrom(1)`); b.tick(3000);
+  assert(b.run(`S.lv===15&&S.party.length===2&&S.bank===777&&S.memo==="日本語🐉"`), "つづきから あそべない");
+  b.run(`showMoveTo(readSlot(1))`); b.store.dq_save2 = b.store.dq_save_s2.replace('"lv":15', '"lv":3'); b.run(`showMoveTo(readSlot(1))`);
+  b.get("to0").onclick(); assert(b.store.dq_save2.includes('"lv":3'), "確認なしで うわがきした");
+  b.get("to0").onclick(); assert(b.store.dq_save2.includes('"lv":15'), "2回 おしても うわがきしない");
+});
+
+test("きろくの ひっこし: どの 場面の セーブも とおり、おかしな 値は ことわる", () => {
+  const env = start(342);
+  for (const m of env.run(`Object.keys(MAPS)`)) assert(env.run(`validSave(JSON.parse(JSON.stringify({...S,map:"${m}",x:3,y:3})))`), m);
+  for (const bad of [`lv:"<img src=x>"`, `lv:0`, `hp:0`, `gold:null`, `gold:-5`, `ptime:"x"`, `wi:99`, `ai:-1`, `map:"toString"`, `map:"none"`, `x:999`, `x:1.5`, `dir:"z"`, `tactic:"z"`, `flag:{}`, `party:[{id:"x",hp:1,mp:1,maxhp:1,maxmp:1}]`, `party:[1]`, `dex:{1:{s:"a",k:0}}`, `quests:{A:1}`])
+    assert(!env.run(`validSave({...S,${bad}})`), "とおった: " + bad);
 });
 
 /* ---------- 集計 ---------- */

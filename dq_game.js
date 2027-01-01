@@ -1763,6 +1763,60 @@ function loadFrom(i){
   if(load(i)){S.mode="walk";startPlay();say("おかえり！ぼうけんを つづけよう。(Lv"+S.lv+")");return true;}
   say("そのスロットには きろくが ない！");return false;
 }
+/* ---- きろくの ひっこし(ほかの スマホや パソコンへ) ---- */
+const MOVE_HEAD="DQ1:";
+function saveToCode(o){return MOVE_HEAD+btoa(encodeURIComponent(JSON.stringify(o)).replace(/%([0-9A-F]{2})/g,(m,h)=>String.fromCharCode(parseInt(h,16))));}
+function codeToSave(code){ // こわれた・まちがった コードは null
+  try{
+    const c=String(code).replace(/\s/g,"");if(!c.startsWith(MOVE_HEAD))return null;
+    const o=JSON.parse(decodeURIComponent(Array.from(atob(c.slice(MOVE_HEAD.length)),ch=>"%"+ch.charCodeAt(0).toString(16).padStart(2,"0")).join("")));
+    return validSave(o)?o:null;
+  }catch(e){return null;}
+}
+function validSave(o){
+  const num=v=>typeof v==="number"&&isFinite(v)&&v>=0,int=v=>num(v)&&Math.floor(v)===v,has=(t,k)=>Object.prototype.hasOwnProperty.call(t,k);
+  const obj=v=>!!v&&typeof v==="object"&&!Array.isArray(v),opt=(v,f)=>v==null||f(v);
+  if(!obj(o)||!int(o.lv)||o.lv<1||!["hp","maxhp","mp","maxmp","atk","def","exp","gold","herb"].every(k=>num(o[k]))||o.maxhp<1||o.hp<1)return false;
+  if(!["kills","steps","mwater","bank","ptime","antidote","luck","rested"].every(k=>opt(o[k],num)))return false;
+  if(!int(o.wi)||!WEAPONS[o.wi]||!int(o.ai)||!ARMORS[o.ai])return false;
+  if(typeof o.map!=="string"||!has(MAPS,o.map)||!int(o.x)||!int(o.y)||!MAPS[o.map][o.y]||!MAPS[o.map][o.y][o.x])return false;
+  if(!["up","down","left","right"].includes(o.dir)||!opt(o.tactic,t=>t==="gangan"||t==="inochi"))return false;
+  if(!obj(o.flag)||!obj(o.flag.chest))return false;
+  if(!opt(o.fish,f=>obj(f)&&num(f.n)&&num(f.rare)))return false;
+  if(!opt(o.dex,d=>obj(d)&&Object.values(d).every(e=>obj(e)&&num(e.s)&&num(e.k))))return false;
+  if(!opt(o.quests,q=>obj(q)&&Object.values(q).every(e=>obj(e)&&num(e.st)&&num(e.base))))return false;
+  return opt(o.party,p=>Array.isArray(p)&&p.length<=MAXPARTY&&p.every(a=>obj(a)&&typeof a.id==="string"&&has(ALLY,a.id)&&["hp","mp","maxhp","maxmp"].every(k=>num(a[k]))&&["w","a"].every(k=>opt(a[k],v=>int(v)&&v<GEAR_W.length))));
+}
+function showMove(note){
+  const data=[0,1,2].map(readSlot);
+  overlay.innerHTML="<div class='sub'>— きろくの ひっこし —</div><p id='mv-note'>うつしたい きろくを おすと コードが でる。<br>もう一方の スマホで はりつけて「よみこむ」</p>"+
+    "<div class='slotrow'>"+data.map((o,i)=>"<button class='slot' id='mv"+i+"'"+(o?"":" disabled")+">"+(i+1)+". "+(o?"Lv"+o.lv:"―")+"</button>").join("")+"</div>"+
+    "<textarea id='mv-code' rows='3' spellcheck='false' autocapitalize='off' autocomplete='off' placeholder='ここに コードを はりつける' aria-label='ひっこしコード'></textarea>"+
+    "<button id='mv-load'>📥 よみこむ</button><button id='mv-back'>◀ もどる</button>";
+  const box=document.getElementById("mv-code"),msg=t=>{document.getElementById("mv-note").textContent=t;};
+  if(note)msg(note);
+  data.forEach((o,i)=>{if(o)document.getElementById("mv"+i).onclick=()=>{
+    ac();se("talk");box.value=saveToCode(o);
+    const hand=()=>{msg((i+1)+"番の コードを だした。下の 文字を ぜんぶ コピーしてね");if(box.select)box.select();};
+    try{navigator.clipboard.writeText(box.value).then(()=>msg((i+1)+"番の コードを コピーした！ メールなどで もう一方へ おくってね"),hand);}catch(e){hand();}
+  };});
+  document.getElementById("mv-load").onclick=()=>{
+    ac();const o=codeToSave(box.value||"");
+    if(!o){se("lose");msg(box.value?"コードが ちがうか、とちゅうで きれている":"さきに コードを はりつけてね");return;}
+    se("talk");showMoveTo(o);
+  };
+  document.getElementById("mv-back").onclick=()=>{se("talk");showSlots("load");};
+}
+function showMoveTo(o){ // どの スロットに いれるか(うわがきは 2回 おす)
+  overlay.innerHTML="<div class='sub'>— きろくの ひっこし —</div><p>"+slotSummary(o)+"<br>どこに いれる？</p>"+
+    [0,1,2].map(i=>"<div class='slotrow'><button class='slot' id='to"+i+"'>"+(i+1)+". "+slotSummary(readSlot(i))+"</button></div>").join("")+"<button id='to-back'>◀ もどる</button>";
+  [0,1,2].forEach(i=>{const b=document.getElementById("to"+i);let armed=!readSlot(i);b.onclick=()=>{
+    if(!armed){armed=true;se("talk");b.textContent="⚠ うわがき する？ もういちど おす";return;}
+    try{localStorage.setItem(slotKey(i),JSON.stringify(o));}catch(e){se("lose");showMove("この ブラウザには ほぞん できなかった");return;}
+    se("win");showSlots("load");
+  };});
+  document.getElementById("to-back").onclick=()=>{se("talk");showMove();};
+}
 function bindTitle(){
   document.getElementById("btn-new").onclick=()=>{ac();se("talk");showSlots("new");};
   document.getElementById("btn-load").onclick=()=>{ac();se("talk");showSlots("load");};
@@ -1773,7 +1827,8 @@ function showSlots(mode){
   data.forEach((o,i)=>{
     h+="<div class='slotrow'><button class='slot' id='slot"+i+"'"+(mode==="load"&&!o?" disabled":"")+">"+(i+1)+". "+slotSummary(o)+"</button>"+(o?"<button class='slotdel' id='del"+i+"' title='けす'>🗑</button>":"")+"</div>";
   });
-  h+="<button id='slot-back'>◀ もどる</button>";
+  const back="<button id='slot-back'"+(mode==="load"?" class='slot'":"")+">◀ もどる</button>";
+  h+=mode==="load"?"<div class='slotrow'><button class='slot' id='slot-move'>📦 ひっこし</button>"+back+"</div>":back;
   overlay.innerHTML=h;
   data.forEach((o,i)=>{
     const b=document.getElementById("slot"+i);let armed=false;
@@ -1788,6 +1843,7 @@ function showSlots(mode){
       try{localStorage.removeItem(slotKey(i));}catch(e){}
       se("lose");showSlots(mode);};}
   });
+  if(mode==="load")document.getElementById("slot-move").onclick=()=>{ac();se("talk");showMove();};
   document.getElementById("slot-back").onclick=()=>{se("talk");overlay.innerHTML=TITLE_HTML;bindTitle();};
 }
 bindTitle();
